@@ -1,0 +1,36 @@
+Work In Progress
+
+
+When request comes in:
+
+ - phase 1: Tenant identification (middleware) identifies the tenant. Can use different / custom implementations to identify the tenant - out of the box, it will be easy to configure URL based, or cookie based identification.
+
+ - phase 2: tenant container (middleware)
+    - Retrieves the container for the current tenant. If the tenant container doesn't yet exist (like on first request to tenant) it will execute a delegate to configure the tenants container (i.e register services). The current tenant is exposed to this configuration delegate. The configured tenants container is stored in the tenants `TenantContext` which is a dictionary cached on the server for the lifetime of that tenant within the application. In future dotnettency will provide a way to invalidate TenantContext such that the next request to a tenant will cause the container to be re-built, along with anything else that is cached in TenantContext.
+
+    -  When using Tenant Containers, it is important that this container is set as the "active" container, before the request is allowed to flow onwards through the middleware pipeline. For ASP.NET Core, this means:
+
+        1. HttpContext.RequestServices will be swapped for the current tenants container (IServiceProvider)
+        2. A custom `IHostingEnvironment` is registered in the tenant's container, with `ApplicationServices` property set to the tenants container. This is necessary because some services used in asp.net core MVC, end up resolving `IHostingEnvironment` and leveraging `IHostingEnvironment.ApplicationServices` directly to resolve other services. This means when using MVC within the scope of a tenant's container, these services break out of the tenant level isolation by looking at application level services directly. Dottnetency registers this custom IHostingEnvironment implementation in order to close this loop hole.
+
+       OWIN: stores container in tenant context, and sets key in OWIN environment?
+
+ -- tenant pipeline  (middleware, builds tenants pipeline and stores in tenant context onfirst requests.
+                     then flows request through it..
+                    
+                  ASP.NET Core - when building pipeline, a configuration delegate is called, IServiceProvider is exposed
+                     and is set to either the application level IServiceProvider, or the current tenants if Tenant Container is established.
+
+                     However, some asp.net core configuration methods are hard coded to use IHostingEnvironment.ApplicationServices -
+                     therefore we register a custom IHostingEnvironment with ApplicationServices set to the tenant container IServiceProvider (if tenant container is used).
+
+                  OWIN - when building pipeline, a configuration delegate is exposed. The IServiceProvider for tenant container (or application level) is via OwinEnvironment key.
+                  
+                  
+
+(could just use tenant idetification) and (tenant pipeline) without using tenant container..
+
+when tenant pipeline is configued, if tenant container is established, then it will be used for
+di. Otherwise the default applicatiojn level container is used.
+
+
